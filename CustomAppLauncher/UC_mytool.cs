@@ -62,6 +62,8 @@ namespace CustomAppLauncher
             labelName.Click += AppButton_Click;
 
             labelName.MouseDown += UC_mytool_MouseDown; // 讓點擊 Label 也能觸發拖曳
+
+            toolTip.SetToolTip(labelName, labelName.Text);
         }
 
         private void SetupButtonAndVisuals()

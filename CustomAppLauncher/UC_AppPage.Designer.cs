@@ -36,18 +36,18 @@
             this.flowLayoutPanelApps.AutoScroll = true;
             this.flowLayoutPanelApps.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flowLayoutPanelApps.Location = new System.Drawing.Point(0, 0);
-            this.flowLayoutPanelApps.Margin = new System.Windows.Forms.Padding(6);
             this.flowLayoutPanelApps.Name = "flowLayoutPanelApps";
-            this.flowLayoutPanelApps.Size = new System.Drawing.Size(960, 720);
+            this.flowLayoutPanelApps.Size = new System.Drawing.Size(443, 360);
             this.flowLayoutPanelApps.TabIndex = 1;
             // 
             // UC_AppPage
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(13F, 24F);
+            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.Controls.Add(this.flowLayoutPanelApps);
+            this.Margin = new System.Windows.Forms.Padding(1, 2, 1, 2);
             this.Name = "UC_AppPage";
-            this.Size = new System.Drawing.Size(960, 720);
+            this.Size = new System.Drawing.Size(443, 360);
             this.ResumeLayout(false);
 
         }

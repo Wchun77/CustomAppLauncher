@@ -114,20 +114,20 @@
             // Addjson
             // 
             this.Addjson.Name = "Addjson";
-            this.Addjson.Size = new System.Drawing.Size(98, 22);
+            this.Addjson.Size = new System.Drawing.Size(180, 22);
             this.Addjson.Text = "新增";
             // 
             // loadjson
             // 
             this.loadjson.ForeColor = System.Drawing.SystemColors.ControlText;
             this.loadjson.Name = "loadjson";
-            this.loadjson.Size = new System.Drawing.Size(98, 22);
+            this.loadjson.Size = new System.Drawing.Size(180, 22);
             this.loadjson.Text = "載入";
             // 
             // SavejsonAs
             // 
             this.SavejsonAs.Name = "SavejsonAs";
-            this.SavejsonAs.Size = new System.Drawing.Size(98, 22);
+            this.SavejsonAs.Size = new System.Drawing.Size(180, 22);
             this.SavejsonAs.Text = "另存";
             // 
             // 頁面ToolStripMenuItem

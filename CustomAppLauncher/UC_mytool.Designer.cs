@@ -36,6 +36,7 @@
             this.DeleteToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator = new System.Windows.Forms.ToolStripSeparator();
             this.OpenFileLocationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.appContextMenu.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -120,5 +121,6 @@
         private System.Windows.Forms.ToolStripMenuItem DeleteToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator;
         private System.Windows.Forms.ToolStripMenuItem OpenFileLocationToolStripMenuItem;
+        private System.Windows.Forms.ToolTip toolTip;
     }
 }
