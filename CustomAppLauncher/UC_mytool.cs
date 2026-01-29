@@ -63,7 +63,7 @@ namespace CustomAppLauncher
 
             labelName.MouseDown += UC_mytool_MouseDown; // 讓點擊 Label 也能觸發拖曳
 
-            toolTip.SetToolTip(labelName, labelName.Text);
+            toolTip.SetToolTip(labelName, name);
         }
 
         private void SetupButtonAndVisuals()
@@ -360,7 +360,7 @@ namespace CustomAppLauncher
             this.BorderStyle = BorderStyle.FixedSingle; // 顯示邊框
             this.BackColor = Color.LightGray; // 整個 UserControl 背景變灰
             labelName.ForeColor = Color.Red; // 名稱文字變紅
-            labelName.Text = "Invalid path"; // 在名稱下方添加提示文字
+            //labelName.Text = "Invalid"; // 在名稱下方添加提示文字
         }
 
         // AppActionEventArgs 類別，用於傳遞事件參數
