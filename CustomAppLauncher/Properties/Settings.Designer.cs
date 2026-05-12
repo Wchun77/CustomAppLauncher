@@ -22,17 +22,5 @@ namespace CustomAppLauncher.Properties {
                 return defaultInstance;
             }
         }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("")]
-        public string LastLoadedJsonPath {
-            get {
-                return ((string)(this["LastLoadedJsonPath"]));
-            }
-            set {
-                this["LastLoadedJsonPath"] = value;
-            }
-        }
     }
 }

@@ -35,19 +35,16 @@
             this.deleltePageToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.panelTop = new System.Windows.Forms.Panel();
             this.menuStrip = new System.Windows.Forms.MenuStrip();
-            this.設定ToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.Addjson = new System.Windows.Forms.ToolStripMenuItem();
-            this.loadjson = new System.Windows.Forms.ToolStripMenuItem();
-            this.SavejsonAs = new System.Windows.Forms.ToolStripMenuItem();
+            this.TSMI_Setting = new System.Windows.Forms.ToolStripMenuItem();
             this.頁面ToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.AdjustTheOrder = new System.Windows.Forms.ToolStripMenuItem();
+            this.ReloadConfig = new System.Windows.Forms.ToolStripMenuItem();
             this.btnPageDown = new System.Windows.Forms.Button();
             this.btnPageUp = new System.Windows.Forms.Button();
-            this.btnReload = new System.Windows.Forms.Button();
             this.btnAddApp = new System.Windows.Forms.Button();
             this.listBoxPages = new System.Windows.Forms.ListBox();
             this.mainContentPanel = new System.Windows.Forms.Panel();
-            this.btnTopMostSwitch = new System.Windows.Forms.Button();
+            this.TopMostSwitch = new System.Windows.Forms.ToolStripMenuItem();
             this.pageContextMenu.SuspendLayout();
             this.panelTop.SuspendLayout();
             this.menuStrip.SuspendLayout();
@@ -93,7 +90,7 @@
             // menuStrip
             // 
             this.menuStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.設定ToolStripMenuItem,
+            this.TSMI_Setting,
             this.頁面ToolStripMenuItem});
             this.menuStrip.Location = new System.Drawing.Point(0, 0);
             this.menuStrip.Name = "menuStrip";
@@ -101,39 +98,19 @@
             this.menuStrip.TabIndex = 0;
             this.menuStrip.Text = "menuStrip1";
             // 
-            // 設定ToolStripMenuItem
+            // TSMI_Setting
             // 
-            this.設定ToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.Addjson,
-            this.loadjson,
-            this.SavejsonAs});
-            this.設定ToolStripMenuItem.Name = "設定ToolStripMenuItem";
-            this.設定ToolStripMenuItem.Size = new System.Drawing.Size(43, 20);
-            this.設定ToolStripMenuItem.Text = "設定";
-            // 
-            // Addjson
-            // 
-            this.Addjson.Name = "Addjson";
-            this.Addjson.Size = new System.Drawing.Size(180, 22);
-            this.Addjson.Text = "新增";
-            // 
-            // loadjson
-            // 
-            this.loadjson.ForeColor = System.Drawing.SystemColors.ControlText;
-            this.loadjson.Name = "loadjson";
-            this.loadjson.Size = new System.Drawing.Size(180, 22);
-            this.loadjson.Text = "載入";
-            // 
-            // SavejsonAs
-            // 
-            this.SavejsonAs.Name = "SavejsonAs";
-            this.SavejsonAs.Size = new System.Drawing.Size(180, 22);
-            this.SavejsonAs.Text = "另存";
+            this.TSMI_Setting.Name = "TSMI_Setting";
+            this.TSMI_Setting.Size = new System.Drawing.Size(43, 20);
+            this.TSMI_Setting.Text = "設定";
+            this.TSMI_Setting.Click += new System.EventHandler(this.TSMI_Setting_Click);
             // 
             // 頁面ToolStripMenuItem
             // 
             this.頁面ToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.AdjustTheOrder});
+            this.AdjustTheOrder,
+            this.ReloadConfig,
+            this.TopMostSwitch});
             this.頁面ToolStripMenuItem.Name = "頁面ToolStripMenuItem";
             this.頁面ToolStripMenuItem.Size = new System.Drawing.Size(43, 20);
             this.頁面ToolStripMenuItem.Text = "頁面";
@@ -141,13 +118,20 @@
             // AdjustTheOrder
             // 
             this.AdjustTheOrder.Name = "AdjustTheOrder";
-            this.AdjustTheOrder.Size = new System.Drawing.Size(122, 22);
+            this.AdjustTheOrder.Size = new System.Drawing.Size(180, 22);
             this.AdjustTheOrder.Text = "調整順序";
             this.AdjustTheOrder.Click += new System.EventHandler(this.AdjustTheOrder_Click);
             // 
+            // ReloadConfig
+            // 
+            this.ReloadConfig.Name = "ReloadConfig";
+            this.ReloadConfig.Size = new System.Drawing.Size(180, 22);
+            this.ReloadConfig.Text = "重新載入";
+            this.ReloadConfig.Click += new System.EventHandler(this.ReloadConfig_Click);
+            // 
             // btnPageDown
             // 
-            this.btnPageDown.Location = new System.Drawing.Point(578, 279);
+            this.btnPageDown.Location = new System.Drawing.Point(578, 343);
             this.btnPageDown.Name = "btnPageDown";
             this.btnPageDown.Size = new System.Drawing.Size(32, 23);
             this.btnPageDown.TabIndex = 17;
@@ -157,7 +141,7 @@
             // 
             // btnPageUp
             // 
-            this.btnPageUp.Location = new System.Drawing.Point(578, 256);
+            this.btnPageUp.Location = new System.Drawing.Point(578, 320);
             this.btnPageUp.Name = "btnPageUp";
             this.btnPageUp.Size = new System.Drawing.Size(32, 23);
             this.btnPageUp.TabIndex = 16;
@@ -165,22 +149,11 @@
             this.btnPageUp.UseVisualStyleBackColor = true;
             this.btnPageUp.Click += new System.EventHandler(this.BtnPageUp_Click);
             // 
-            // btnReload
-            // 
-            this.btnReload.Font = new System.Drawing.Font("微軟正黑體", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.btnReload.Location = new System.Drawing.Point(447, 307);
-            this.btnReload.Name = "btnReload";
-            this.btnReload.Size = new System.Drawing.Size(163, 23);
-            this.btnReload.TabIndex = 14;
-            this.btnReload.Text = "重新載入";
-            this.btnReload.UseVisualStyleBackColor = true;
-            this.btnReload.Click += new System.EventHandler(this.BtnReload_Click);
-            // 
             // btnAddApp
             // 
             this.btnAddApp.AutoSize = true;
             this.btnAddApp.Font = new System.Drawing.Font("微軟正黑體", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.btnAddApp.Location = new System.Drawing.Point(447, 336);
+            this.btnAddApp.Location = new System.Drawing.Point(447, 367);
             this.btnAddApp.Name = "btnAddApp";
             this.btnAddApp.Size = new System.Drawing.Size(163, 26);
             this.btnAddApp.TabIndex = 13;
@@ -190,6 +163,7 @@
             // 
             // listBoxPages
             // 
+            this.listBoxPages.AllowDrop = true;
             this.listBoxPages.ContextMenuStrip = this.pageContextMenu;
             this.listBoxPages.Font = new System.Drawing.Font("微軟正黑體", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
             this.listBoxPages.FormattingEnabled = true;
@@ -197,8 +171,13 @@
             this.listBoxPages.Location = new System.Drawing.Point(447, 26);
             this.listBoxPages.Margin = new System.Windows.Forms.Padding(1, 2, 1, 2);
             this.listBoxPages.Name = "listBoxPages";
-            this.listBoxPages.Size = new System.Drawing.Size(130, 276);
+            this.listBoxPages.Size = new System.Drawing.Size(130, 340);
             this.listBoxPages.TabIndex = 12;
+            this.listBoxPages.DragDrop += new System.Windows.Forms.DragEventHandler(this.ListBoxPages_DragDrop);
+            this.listBoxPages.DragEnter += new System.Windows.Forms.DragEventHandler(this.ListBoxPages_DragEnter);
+            this.listBoxPages.DragOver += new System.Windows.Forms.DragEventHandler(this.ListBoxPages_DragOver);
+            this.listBoxPages.DragLeave += new System.EventHandler(this.ListBoxPages_DragLeave);
+            this.listBoxPages.QueryContinueDrag += new System.Windows.Forms.QueryContinueDragEventHandler(this.FormM_QueryContinueDrag);
             // 
             // mainContentPanel
             // 
@@ -210,18 +189,13 @@
             this.mainContentPanel.Size = new System.Drawing.Size(445, 368);
             this.mainContentPanel.TabIndex = 11;
             // 
-            // btnTopMostSwitch
+            // TopMostSwitch
             // 
-            this.btnTopMostSwitch.AutoSize = true;
-            this.btnTopMostSwitch.Font = new System.Drawing.Font("微軟正黑體", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.btnTopMostSwitch.Location = new System.Drawing.Point(447, 368);
-            this.btnTopMostSwitch.Name = "btnTopMostSwitch";
-            this.btnTopMostSwitch.Size = new System.Drawing.Size(163, 26);
-            this.btnTopMostSwitch.TabIndex = 18;
-            this.btnTopMostSwitch.Tag = "取消最上層";
-            this.btnTopMostSwitch.Text = "最上層顯示";
-            this.btnTopMostSwitch.UseVisualStyleBackColor = true;
-            this.btnTopMostSwitch.Click += new System.EventHandler(this.BtnTopMostSwitch_Click);
+            this.TopMostSwitch.Name = "TopMostSwitch";
+            this.TopMostSwitch.Size = new System.Drawing.Size(180, 22);
+            this.TopMostSwitch.Tag = "取消最上層";
+            this.TopMostSwitch.Text = "最上層顯示";
+            this.TopMostSwitch.Click += new System.EventHandler(this.TopMostSwitch_Click);
             // 
             // FormM
             // 
@@ -229,10 +203,8 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(613, 395);
-            this.Controls.Add(this.btnTopMostSwitch);
             this.Controls.Add(this.btnPageDown);
             this.Controls.Add(this.btnPageUp);
-            this.Controls.Add(this.btnReload);
             this.Controls.Add(this.btnAddApp);
             this.Controls.Add(this.listBoxPages);
             this.Controls.Add(this.mainContentPanel);
@@ -241,7 +213,7 @@
             this.MaximizeBox = false;
             this.Name = "FormM";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "APP啟動器";
+            this.Text = "Custom App Launcher";
             this.Load += new System.EventHandler(this.FormM_Load);
             this.pageContextMenu.ResumeLayout(false);
             this.panelTop.ResumeLayout(false);
@@ -260,19 +232,16 @@
         private System.Windows.Forms.ToolStripMenuItem deleltePageToolStripMenuItem;
         private System.Windows.Forms.Panel panelTop;
         private System.Windows.Forms.MenuStrip menuStrip;
-        private System.Windows.Forms.ToolStripMenuItem 設定ToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem TSMI_Setting;
         private System.Windows.Forms.Button btnPageDown;
         private System.Windows.Forms.Button btnPageUp;
-        private System.Windows.Forms.Button btnReload;
         private System.Windows.Forms.Button btnAddApp;
         private System.Windows.Forms.ListBox listBoxPages;
         private System.Windows.Forms.Panel mainContentPanel;
-        private System.Windows.Forms.ToolStripMenuItem Addjson;
-        private System.Windows.Forms.ToolStripMenuItem loadjson;
-        private System.Windows.Forms.ToolStripMenuItem SavejsonAs;
-        private System.Windows.Forms.Button btnTopMostSwitch;
         private System.Windows.Forms.ToolStripMenuItem 頁面ToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem AdjustTheOrder;
+        private System.Windows.Forms.ToolStripMenuItem ReloadConfig;
+        private System.Windows.Forms.ToolStripMenuItem TopMostSwitch;
     }
 }
 

@@ -43,6 +43,11 @@ namespace CustomAppLauncher
         // 這個參數可以讓最末尾的空白區域也觸發高亮，指示追加
         private int _tailAppendSensitivity = 40; // 調整這個值來控制尾部追加的感應範圍
 
+        private string _backgroundImagePath;
+        private bool _backgroundEnabled;
+        private string _backgroundLayout;
+        public bool IsBackgroundLoaded = false;
+
         public UC_AppPage()
         {
             InitializeComponent();
@@ -90,6 +95,205 @@ namespace CustomAppLauncher
                 appContainerPanel.Controls.Add(uctool);
                 flowLayoutPanelApps.Controls.Add(appContainerPanel);
             }
+        }
+
+        /// <summary>
+        /// 設定背景圖資訊（不立即載入）
+        /// </summary>
+        public void SetBackgroundInfo(string imagePath, bool enabled, string layoutMode = "Zoom")
+        {
+            _backgroundImagePath = imagePath;
+            _backgroundEnabled = enabled;
+            _backgroundLayout = layoutMode;
+            IsBackgroundLoaded = false;
+        }
+
+        /// <summary>
+        /// 從儲存的資訊載入背景圖
+        /// </summary>
+        public void LoadBackgroundFromInfo()
+        {
+            if (IsBackgroundLoaded) return;
+
+            string layout = _backgroundLayout;
+            SetBackgroundImage(_backgroundImagePath, _backgroundEnabled, layout);
+            IsBackgroundLoaded = true;
+        }
+
+        /// <summary>
+        /// 設定頁面背景圖片（同步載入）
+        /// </summary>
+        /// <returns>是否成功載入</returns>
+        public bool SetBackgroundImage(string imagePath, bool enabled, string layoutMode = "Zoom")
+        {
+            // 清除舊的背景
+            if (flowLayoutPanelApps.BackgroundImage != null)
+            {
+                var oldImage = flowLayoutPanelApps.BackgroundImage;
+                flowLayoutPanelApps.BackgroundImage = null;
+                oldImage.Dispose();
+            }
+
+            // 如果未啟用背景圖
+            if (!enabled || string.IsNullOrWhiteSpace(imagePath))
+            {
+                flowLayoutPanelApps.BackColor = SystemColors.Control;
+                Console.WriteLine("背景圖片未啟用");
+                IsBackgroundLoaded = true;
+                return false;
+            }
+
+            // 檢查檔案是否存在（容錯處理）
+            if (!File.Exists(imagePath))
+            {
+                Console.WriteLine($"背景圖片不存在（路徑可能失效）：{imagePath}");
+                flowLayoutPanelApps.BackColor = SystemColors.Control;
+                IsBackgroundLoaded = true;
+                return false;  // 路徑不存在，不卡住，直接返回
+            }
+
+            try
+            {
+                Image originalImage;
+
+                // 載入圖片（同步，會卡一下）
+                using (FileStream fs = new FileStream(imagePath, FileMode.Open, FileAccess.Read))
+                {
+                    originalImage = Image.FromStream(fs);
+                }
+
+                // 預先縮小圖片（避免太大）
+                Image processedImage = ResizeImageIfNeeded(originalImage, 2000, 2000);
+
+                // 根據佈局模式處理
+                switch (layoutMode)
+                {
+                    case "Cover":
+                        flowLayoutPanelApps.BackgroundImage = CropImageToCover(processedImage, flowLayoutPanelApps.Size);
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Stretch;
+                        processedImage.Dispose();
+                        break;
+
+                    case "Zoom":
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Zoom;
+                        break;
+
+                    case "Stretch":
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Stretch;
+                        break;
+
+                    case "Center":
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Center;
+                        break;
+
+                    case "Tile":
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Tile;
+                        break;
+
+                    case "None":
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.None;
+                        break;
+
+                    default:
+                        flowLayoutPanelApps.BackgroundImage = processedImage;
+                        flowLayoutPanelApps.BackgroundImageLayout = ImageLayout.Zoom;
+                        break;
+                }
+
+                Console.WriteLine($"背景圖片已載入：{imagePath}");
+                IsBackgroundLoaded = true;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"載入背景圖片失敗：{ex.Message}");
+                flowLayoutPanelApps.BackColor = SystemColors.Control;
+                IsBackgroundLoaded = true;
+                return false;  // 載入失敗，不卡住，直接返回
+            }
+        }
+
+        /// <summary>
+        /// 如果圖片太大，預先縮小
+        /// </summary>
+        private Image ResizeImageIfNeeded(Image original, int maxWidth, int maxHeight)
+        {
+            if (original.Width <= maxWidth && original.Height <= maxHeight)
+            {
+                return original;
+            }
+
+            float ratio = Math.Min((float)maxWidth / original.Width, (float)maxHeight / original.Height);
+            int newWidth = (int)(original.Width * ratio);
+            int newHeight = (int)(original.Height * ratio);
+
+            Bitmap resized = new Bitmap(newWidth, newHeight);
+            using (Graphics g = Graphics.FromImage(resized))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(original, 0, 0, newWidth, newHeight);
+            }
+
+            original.Dispose();
+            return resized;
+        }
+
+        /// <summary>
+        /// 將圖片裁切並縮放以填滿目標尺寸（類似 CSS background-size: cover）
+        /// 保持比例，放大到無白邊，超出部分會被裁切
+        /// </summary>
+        private Image CropImageToCover(Image originalImage, Size targetSize)
+        {
+            if (targetSize.Width == 0 || targetSize.Height == 0)
+            {
+                return new Bitmap(originalImage);
+            }
+
+            float targetRatio = (float)targetSize.Width / targetSize.Height;
+            float imageRatio = (float)originalImage.Width / originalImage.Height;
+
+            int cropWidth, cropHeight;
+            int cropX = 0, cropY = 0;
+
+            if (imageRatio > targetRatio)
+            {
+                // 圖片較寬（比目標容器更寬），裁切左右兩側
+                cropHeight = originalImage.Height;
+                cropWidth = (int)(cropHeight * targetRatio);
+                cropX = (originalImage.Width - cropWidth) / 2; // 水平置中裁切
+                cropY = 0;
+            }
+            else
+            {
+                // 圖片較高（比目標容器更高），裁切上下兩側
+                cropWidth = originalImage.Width;
+                cropHeight = (int)(cropWidth / targetRatio);
+                cropX = 0;
+                cropY = (originalImage.Height - cropHeight) / 2; // 垂直置中裁切
+            }
+
+            // 建立裁切後的圖片
+            Bitmap croppedImage = new Bitmap(targetSize.Width, targetSize.Height);
+            using (Graphics g = Graphics.FromImage(croppedImage))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+
+                // 從原圖的裁切區域繪製到新圖
+                g.DrawImage(originalImage,
+                    new Rectangle(0, 0, targetSize.Width, targetSize.Height),  // 目標矩形（新圖的全部）
+                    new Rectangle(cropX, cropY, cropWidth, cropHeight),        // 來源矩形（原圖的裁切區域）
+                    GraphicsUnit.Pixel);
+            }
+
+            return croppedImage;
         }
 
         // UC_mytool.AppEditRequested 事件的處理器
@@ -147,6 +351,30 @@ namespace CustomAppLauncher
             {
                 e.Effect = DragDropEffects.Move;
                 Point clientPoint = flowLayoutPanelApps.PointToClient(new Point(e.X, e.Y));
+
+                // ===== 自動捲動邏輯 =====
+                if (flowLayoutPanelApps.AutoScroll)
+                {
+                    int scrollZone = 50;      // 滑鼠距離邊緣 50px 內觸發捲動
+                    int scrollStep = 20;      // 每次捲動 20px
+
+                    // 接近上邊緣，向上捲動
+                    if (clientPoint.Y < scrollZone && flowLayoutPanelApps.VerticalScroll.Value > 0)
+                    {
+                        int newValue = Math.Max(0, flowLayoutPanelApps.VerticalScroll.Value - scrollStep);
+                        flowLayoutPanelApps.VerticalScroll.Value = newValue;
+                        flowLayoutPanelApps.PerformLayout();
+                    }
+                    // 接近下邊緣，向下捲動
+                    else if (clientPoint.Y > flowLayoutPanelApps.Height - scrollZone &&
+                             flowLayoutPanelApps.VerticalScroll.Value < flowLayoutPanelApps.VerticalScroll.Maximum)
+                    {
+                        int newValue = Math.Min(flowLayoutPanelApps.VerticalScroll.Maximum,
+                                               flowLayoutPanelApps.VerticalScroll.Value + scrollStep);
+                        flowLayoutPanelApps.VerticalScroll.Value = newValue;
+                        flowLayoutPanelApps.PerformLayout();
+                    }
+                }
 
                 UC_mytool draggedUC = _currentlyDraggedUC;
                 Panel draggedPanel = draggedUC?.Parent as Panel;

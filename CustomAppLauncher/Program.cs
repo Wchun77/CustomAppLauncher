@@ -17,28 +17,23 @@ namespace CustomAppLauncher
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            // 啟用高 DPI 感知
-            if (Environment.OSVersion.Version.Major >= 6)
+            // 先顯示專案選擇器
+            using (FormConfigSelector selector = new FormConfigSelector())
             {
-                //try
-                //{
-                //    SetProcessDpiAwareness(2); // 2 表示每個螢幕 DPI 感知
-                //}
-                //catch
-                //{
-                //    SetProcessDPIAware(); // 後備選擇
-                //}
+                if (selector.ShowDialog() == DialogResult.OK)
+                {
+                    // 使用者選擇了專案
+                    string selectedJsonPath = selector.SelectedJsonPath;
+
+                    // 建立 FormM 並設定配置檔路徑
+                    FormM mainForm = new FormM();
+                    mainForm.SetConfigPath(selectedJsonPath);
+
+                    Application.Run(mainForm);
+                }
+                // 如果使用者取消，程式結束
             }
-
-            Application.Run(new FormM());
         }
-
-        // 宣告 Win32 API 函式
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool SetProcessDPIAware();
-
-        [System.Runtime.InteropServices.DllImport("shcore.dll")]
-        private static extern int SetProcessDpiAwareness(int awareness);
     }
 
 }

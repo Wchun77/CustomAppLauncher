@@ -63,9 +63,9 @@ namespace CustomAppLauncher.Properties {
         /// <summary>
         ///   查詢類似 (圖示) 的類型 System.Drawing.Icon 當地語系化資源。
         /// </summary>
-        internal static System.Drawing.Icon file {
+        internal static System.Drawing.Icon application {
             get {
-                object obj = ResourceManager.GetObject("file", resourceCulture);
+                object obj = ResourceManager.GetObject("application", resourceCulture);
                 return ((System.Drawing.Icon)(obj));
             }
         }

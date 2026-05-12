@@ -30,10 +30,14 @@ namespace CustomAppLauncher
 
         private static bool TopMostStatus = false; // 用來記錄當前是否為 TopMost 狀態
 
+        private bool _isDragging = false;
+        private int _originalSelectedIndex = -1;
+        private int _dragSourcePageIndex = -1;
+
         public FormM()
         {
             InitializeComponent();
-            Icon = Resources.file;
+            Icon = Resources.application;
         }
 
         private void FormM_Load(object sender, EventArgs e)
@@ -45,10 +49,6 @@ namespace CustomAppLauncher
             addPageToolStripMenuItem.Click += AddPageToolStripMenuItem_Click;
             editPageToolStripMenuItem.Click += EditPageToolStripMenuItem_Click;
             deleltePageToolStripMenuItem.Click += DeletePageToolStripMenuItem_Click;
-
-            Addjson.Click += AddJson_click;
-            loadjson.Click += LoadJson_Click;
-            SavejsonAs.Click += SaveJsonAs_click;
 
             //KeyPreview = true;
             //KeyDown += FormM_DetectKey;
@@ -65,27 +65,26 @@ namespace CustomAppLauncher
             return TopMostStatus;
         }
 
+        /// <summary>
+        /// 設定要載入的配置檔路徑
+        /// </summary>
+        /// <param name="jsonPath">配置檔完整路徑</param>
+        public void SetConfigPath(string jsonPath)
+        {
+            currentJsonFilePath = jsonPath;
+        }
+
         private void LoadAndSetupPages()
         {
-            string pathFromSettings = Settings.Default.LastLoadedJsonPath;
-            string defaultPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools.json");
+            string defaultPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config", "default.json");
 
-            // 確定這次 LoadAndSetupPages 應該嘗試載入哪個檔案
-            if (string.IsNullOrWhiteSpace(pathFromSettings) || !Path.IsPathRooted(pathFromSettings))
+            if (string.IsNullOrWhiteSpace(currentJsonFilePath))
             {
-                // 如果設定中沒有有效路徑，則使用預設路徑
                 currentJsonFilePath = defaultPath;
             }
-            else
-            {
-                // 如果設定中有有效路徑，則使用該路徑
-                currentJsonFilePath = pathFromSettings;
-            }
-
 
             Console.WriteLine($"嘗試載入配置檔：{currentJsonFilePath}");
 
-            // 載入配置檔案的邏輯
             try
             {
                 if (File.Exists(currentJsonFilePath))
@@ -94,56 +93,77 @@ namespace CustomAppLauncher
                     allPageConfigs = JsonConvert.DeserializeObject<List<AppPageConfig>>(jsonString);
                     Console.WriteLine($"成功載入配置檔：{currentJsonFilePath}");
                 }
-                else // 檔案不存在
+                else
                 {
-                    // 詢問使用者是否選擇其他設定檔
-                    DialogResult selectJsonResult = MessageBox.Show($"指定的設定檔不存在：\n{currentJsonFilePath}\n是否選擇其他設定檔？", "檔案不存在", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-
-                    if (selectJsonResult == DialogResult.Yes)
-                    {
-                        // 呼叫 SelectJsonFile 函數，讓使用者選擇檔案並保存到設定
-                        var (dialogResult, selectedPath) = SelectJsonFile(); // 使用你現有的 SelectJsonFile 名稱
-                        if (dialogResult == DialogResult.OK && !string.IsNullOrWhiteSpace(selectedPath))
-                        {
-                            LoadAndSetupPages(); // 遞迴呼叫以載入新選擇的檔案
-                            return; // 結束當前這次呼叫，等待新的 LoadAndSetupPages 完成
-                        }
-                        else
-                        {
-                            InitializeDefaultConfigAndPath("提示", "未選擇其他設定檔，將載入或建立新的預設設定檔。");
-                        }
-                    }
-                    else // 用戶選擇 No (不選擇其他設定檔)
-                    {
-                        InitializeDefaultConfigAndPath("建立新檔", "將建立新的預設設定檔。");
-                    }
+                    MessageBox.Show($"配置檔不存在：\n{currentJsonFilePath}\n\n程式將關閉。",
+                        "錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Application.Exit();
+                    return;
                 }
             }
             catch (Exception ex)
             {
-                InitializeDefaultConfigAndPath("載入錯誤", $"載入設定檔失敗：{ex.Message}\n將載入或建立新的預設設定檔。");
+                MessageBox.Show($"載入配置檔失敗：{ex.Message}\n\n程式將關閉。",
+                    "錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Application.Exit();
+                return;
             }
 
-            // 如果 allPageConfigs 仍然為空或為 null
             if (allPageConfigs == null || !allPageConfigs.Any())
             {
-                InitializeDefaultConfigAndPath("錯誤", "無法創建配置，已載入預設配置。"); // 這裡的訊息可能要再斟酌
+                MessageBox.Show("配置檔內容無效，程式將關閉。",
+                    "錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Application.Exit();
+                return;
             }
 
-            // 清空舊的頁面控制項，準備載入新的
-            DisposeAllAppPages(); // 使用統一的清理方法
+            // 清空舊的頁面控制項
+            DisposeAllAppPages();
 
-            // 為每個頁面配置創建並載入 UC_AppPage 控制項
-            foreach (var pageConfig in allPageConfigs)
+            Console.WriteLine($"開始載入 {allPageConfigs.Count} 個頁面...");
+
+            // 為每個頁面配置創建 UC_AppPage 控制項（但不載入背景圖）
+            for (int i = 0; i < allPageConfigs.Count; i++)
             {
+                var pageConfig = allPageConfigs[i];
+
                 UC_AppPage appPageControl = new UC_AppPage();
                 appPageControl.Dock = DockStyle.Fill;
-                appPageControl.LoadApps(pageConfig.Apps); // 載入頁面內的應用程式
+                appPageControl.LoadApps(pageConfig.Apps);
 
+                // ===== 關鍵修改：只載入第一個頁面的背景圖 =====
+                if (i == 0)
+                {
+                    // 第一個頁面：同步載入背景圖（會卡一下）
+                    Console.WriteLine($"載入第一個頁面背景圖：{pageConfig.PageName}");
+                    string layout = string.IsNullOrWhiteSpace(pageConfig.BackgroundImageLayout) ? "Zoom" : pageConfig.BackgroundImageLayout;
+                    bool backgroundLoaded = appPageControl.SetBackgroundImage(
+                        pageConfig.BackgroundImagePath,
+                        pageConfig.BackgroundEnabled,
+                        layout);
+
+                    if (backgroundLoaded)
+                    {
+                        Console.WriteLine($"第一個頁面背景圖載入成功");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"第一個頁面背景圖載入失敗或未啟用");
+                    }
+                }
+                else
+                {
+                    // 其他頁面：只儲存背景圖資訊，不立即載入
+                    Console.WriteLine($"頁面 {pageConfig.PageName} 已建立（背景圖待載入）");
+                    string layout = string.IsNullOrWhiteSpace(pageConfig.BackgroundImageLayout) ? "Zoom" : pageConfig.BackgroundImageLayout;
+                    appPageControl.SetBackgroundInfo(pageConfig.BackgroundImagePath, pageConfig.BackgroundEnabled, layout);
+                }
+
+                // 綁定事件
                 appPageControl.AppAddedFromDragDrop += AppAddedFromDragDrop;
-                appPageControl.AppEditRequested     += AppEditHandler;
-                appPageControl.AppDeleteRequested   += AppDeleteHandler;
-                appPageControl.AppOrderChanged      += AppOrderChangedHandler; // 綁定應用程式排序事件
+                appPageControl.AppEditRequested += AppEditHandler;
+                appPageControl.AppDeleteRequested += AppDeleteHandler;
+                appPageControl.AppOrderChanged += AppOrderChangedHandler;
 
                 if (!loadedAppPages.ContainsKey(pageConfig.PageName))
                 {
@@ -155,7 +175,10 @@ namespace CustomAppLauncher
                 }
             }
 
-            UpdatePageListUI(); // 刷新 ListBox 顯示的頁面列表
+            Console.WriteLine($"頁面載入完成");
+
+            UpdatePageListUI();
+            UpdateFormTitle();
 
             // 預設選中第一頁
             if (listBoxPages.Items.Count > 0)
@@ -165,20 +188,75 @@ namespace CustomAppLauncher
                     listBoxPages.SelectedIndex = 0;
                 }
             }
+
+            // ===== 在背景載入其他頁面的背景圖 =====
+            LoadRemainingBackgroundsAsync();
         }
 
-        private List<AppPageConfig> CreateDefaultConfig()
+        /// <summary>
+        /// 在背景載入剩餘頁面的背景圖
+        /// </summary>
+        private async void LoadRemainingBackgroundsAsync()
         {
-            return new List<AppPageConfig>
+            await Task.Run(() =>
             {
-                new AppPageConfig { PageName = "常用工具", Apps = new List<ToolConfig>() }
-            };
+                Console.WriteLine("開始在背景載入其他頁面背景圖...");
+
+                for (int i = 1; i < allPageConfigs.Count; i++)
+                {
+                    var pageConfig = allPageConfigs[i];
+                    string pageName = pageConfig.PageName;
+
+                    if (loadedAppPages.TryGetValue(pageName, out UC_AppPage appPage))
+                    {
+                        Console.WriteLine($"載入頁面 {pageName} 的背景圖...");
+
+                        // 在背景執行緒載入
+                        appPage.LoadBackgroundFromInfo();
+                    }
+                }
+
+                Console.WriteLine("所有背景圖載入完成");
+            });
+        }
+
+        /// <summary>
+        /// 切換到新的配置檔
+        /// </summary>
+        /// <param name="jsonPath">配置檔路徑</param>
+        public void SwitchToConfig(string jsonPath)
+        {
+            if (string.IsNullOrWhiteSpace(jsonPath) || !File.Exists(jsonPath))
+            {
+                MessageBox.Show("配置檔不存在。", "錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            currentJsonFilePath = jsonPath;
+            LoadAndSetupPages();
+        }
+
+        private void UpdateFormTitle()
+        {
+            if (string.IsNullOrWhiteSpace(currentJsonFilePath))
+            {
+                this.Text = "Custom App Launcher";
+            }
+            else
+            {
+                // 選擇你想要的方案
+                string fileName = Path.GetFileNameWithoutExtension(currentJsonFilePath);
+                this.Text = $"Custom App Launcher - {fileName}";
+            }
         }
 
         #region listboxPages 相關
 
         private void listBoxPages_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // 拖動中不處理頁面切換
+            if (_isDragging) return;
+
             if (listBoxPages.SelectedItem == null)
             {
                 // 如果沒有選中任何項目，清空內容面板
@@ -196,6 +274,13 @@ namespace CustomAppLauncher
             {
                 mainContentPanel.Controls.Add(selectedAppPage);
                 selectedAppPage.BringToFront(); // 確保它在最前面顯示
+
+                // ===== 檢查背景圖是否已載入 =====
+                if (!selectedAppPage.IsBackgroundLoaded)
+                {
+                    Console.WriteLine($"載入頁面 {selectedPageName} 的背景圖...");
+                    selectedAppPage.LoadBackgroundFromInfo();
+                }
             }
         }
 
@@ -277,8 +362,7 @@ namespace CustomAppLauncher
 
         private void AddPageToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            // 彈出一個對話框讓使用者輸入新頁面名稱
-            string newPageName = PromptForPageName("新增頁面", "請輸入新頁面的名稱：", "");
+            var (newPageName, bgEnabled, bgPath, bgLayout) = PromptForPageSettings();
 
             if (!string.IsNullOrWhiteSpace(newPageName))
             {
@@ -289,58 +373,46 @@ namespace CustomAppLauncher
                     return;
                 }
 
-                // 1. 創建新的 AppPageConfig
-                AppPageConfig newPageConfig = new AppPageConfig { PageName = newPageName, Apps = new List<ToolConfig>() };
+                // 1. 創建新的 AppPageConfig（包含背景設定）
+                AppPageConfig newPageConfig = new AppPageConfig
+                {
+                    PageName = newPageName,
+                    Apps = new List<ToolConfig>(),
+                    BackgroundEnabled = bgEnabled,
+                    BackgroundImagePath = bgPath,
+                    BackgroundImageLayout = bgLayout
+                };
 
                 // 2. 將新的配置添加到 allPageConfigs 列表中
                 allPageConfigs.Add(newPageConfig);
 
                 // 3. 保存配置到 JSON 檔案
-                SaveConfigsToJson(); // 確保已保存
+                SaveConfigsToJson();
 
                 // 4. 更新 UI (ListBox)
                 UpdatePageListUI();
 
-                // --- 關鍵修正點：確保新創建的 UC_AppPage 被正確添加和管理 ---
                 // 5. 創建並載入對應的 UC_AppPage 控制項
                 UC_AppPage newAppPageControl = new UC_AppPage();
                 newAppPageControl.Dock = DockStyle.Fill;
-                newAppPageControl.LoadApps(newPageConfig.Apps); // 新頁面目前沒有應用程式
+                newAppPageControl.LoadApps(newPageConfig.Apps);
 
-                // 綁定事件：這很重要，確保新頁面的應用程式能被編輯、刪除和排序
+                // ===== 設定背景圖片 =====
+                newAppPageControl.SetBackgroundImage(newPageConfig.BackgroundImagePath, newPageConfig.BackgroundEnabled, newPageConfig.BackgroundImageLayout);
+
+                // 綁定事件
                 newAppPageControl.AppAddedFromDragDrop += AppAddedFromDragDrop;
                 newAppPageControl.AppEditRequested += AppEditHandler;
                 newAppPageControl.AppDeleteRequested += AppDeleteHandler;
                 newAppPageControl.AppOrderChanged += AppOrderChangedHandler;
 
-
                 // 6. 將新的 UC_AppPage 控制項添加到 loadedAppPages 字典
-                // 這是為了讓 FormM 能夠在之後通過頁面名稱快速找到並管理這個 UC_AppPage
                 if (!loadedAppPages.ContainsKey(newPageConfig.PageName))
                 {
                     loadedAppPages.Add(newPageConfig.PageName, newAppPageControl);
                 }
-                else
-                {
-                    // 理論上不會走到這裡，因為前面檢查了頁面名稱重複
-                    Console.WriteLine($"警告: 在新增頁面時，loadedAppPages 字典已包含 '{newPageConfig.PageName}'。");
-                }
 
-
-                // 7. 將新的 UC_AppPage 控制項添加到 panelMain.Controls
-                // 這是為了讓 WinForms 渲染引擎知道這個控制項的存在。
-                // 注意：它應該是隱藏的，直到被選中才顯示。
-                // panelMain.Controls.Add(newAppPageControl);
-                // newAppPageControl.Hide(); // 預設隱藏
-
-                // 通常，當你通過 listBoxPages.SelectedItem = newPageName;
-                // 它會觸發 listBoxPages_SelectedIndexChanged 事件，
-                // 而該事件會負責將正確的 UC_AppPage 添加到 panelMain 並顯示。
-                // 所以，直接添加到 panelMain.Controls 並設置 Hide() 在這裡不是最優解，
-                // 最佳解是確保 listBoxPages_SelectedIndexChanged 能正確處理新頁面。
-
-                // 8. 選中新添加的頁面，這將觸發 listBoxPages_SelectedIndexChanged
-                // 這個事件應該會將 newAppPageControl 從 loadedAppPages 字典中取出並顯示在 panelMain 上
+                // 7. 選中新添加的頁面
                 listBoxPages.SelectedItem = newPageName;
                 MessageBox.Show($"頁面 '{newPageName}' 已成功新增。", "新增頁面", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -355,50 +427,75 @@ namespace CustomAppLauncher
             }
 
             string oldPageName = listBoxPages.SelectedItem.ToString();
-            // 彈出對話框讓使用者輸入新名稱，預設為舊名稱
-            string newPageName = PromptForPageName("編輯頁面", "請輸入頁面的新名稱：", oldPageName);
+            AppPageConfig pageToEdit = allPageConfigs.FirstOrDefault(p => p.PageName == oldPageName);
 
-            if (!string.IsNullOrWhiteSpace(newPageName) && newPageName != oldPageName)
+            if (pageToEdit == null) return;
+
+            // 呼叫對話框，傳入目前的設定
+            var (newPageName, bgEnabled, bgPath, bgLayout) = PromptForPageSettings(
+                    pageToEdit.PageName,
+                    pageToEdit.BackgroundEnabled,
+                    pageToEdit.BackgroundImagePath,
+                    pageToEdit.BackgroundImageLayout);
+
+            if (!string.IsNullOrWhiteSpace(newPageName))
             {
-                // 檢查新頁面名稱是否重複 (如果改變了名稱)
-                if (allPageConfigs.Any(p => p.PageName.Equals(newPageName, StringComparison.OrdinalIgnoreCase)))
+                // 如果名稱改變，檢查是否重複
+                if (newPageName != oldPageName &&
+                    allPageConfigs.Any(p => p.PageName.Equals(newPageName, StringComparison.OrdinalIgnoreCase)))
                 {
                     MessageBox.Show($"頁面名稱 '{newPageName}' 已存在，請使用不同的名稱。", "編輯頁面失敗", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // 找到要編輯的頁面配置
-                AppPageConfig pageToEdit = allPageConfigs.FirstOrDefault(p => p.PageName == oldPageName);
-                if (pageToEdit != null)
-                {
-                    pageToEdit.PageName = newPageName; // 更新頁面名稱
+                // 更新配置
+                pageToEdit.PageName = newPageName;
+                pageToEdit.BackgroundEnabled = bgEnabled;
+                pageToEdit.BackgroundImagePath = bgPath;
+                pageToEdit.BackgroundImageLayout = bgLayout;
 
-                    // 更新 loadedAppPages 的鍵 (因為頁面名稱是鍵)
+                // 更新 loadedAppPages 的鍵
+                if (oldPageName != newPageName)
+                {
                     if (loadedAppPages.TryGetValue(oldPageName, out UC_AppPage oldAppPageControl))
                     {
                         loadedAppPages.Remove(oldPageName);
-                        loadedAppPages.Add(newPageName, oldAppPageControl); // 用新名稱重新添加
+                        loadedAppPages.Add(newPageName, oldAppPageControl);
                     }
-
-                    UpdatePageListUI(); // 更新 ListBox
-                    SaveConfigsToJson(); // 保存配置
-
-                    // 重新選中編輯後的頁面
-                    listBoxPages.SelectedItem = newPageName;
-                    MessageBox.Show($"頁面 '{oldPageName}' 已成功重新命名為 '{newPageName}'。", "編輯頁面", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
+
+                // 更新背景圖片
+                if (loadedAppPages.TryGetValue(newPageName, out UC_AppPage appPage))
+                {
+                    appPage.SetBackgroundImage(
+                        pageToEdit.BackgroundImagePath,
+                        pageToEdit.BackgroundEnabled,
+                        pageToEdit.BackgroundImageLayout);
+                }
+
+                UpdatePageListUI();
+                SaveConfigsToJson();
+
+                listBoxPages.SelectedItem = newPageName;
+                MessageBox.Show($"頁面設定已更新。", "編輯頁面", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
-        private string PromptForPageName(string title, string prompt, string defaultValue)
+        private (string pageName, bool bgEnabled, string bgPath, string bgLayout) PromptForPageSettings(
+            string defaultName = "",
+            bool defaultBgEnabled = false,
+            string defaultBgPath = "",
+            string defaultBgLayout = "Zoom")
         {
-            using (FormPageNameInput inputForm = string.IsNullOrEmpty(defaultValue) ? new FormPageNameInput() : new FormPageNameInput(defaultValue))
+            using (FormPageNameInput inputForm = string.IsNullOrEmpty(defaultName)
+                ? new FormPageNameInput()
+                : new FormPageNameInput(defaultName, defaultBgEnabled, defaultBgPath, defaultBgLayout))
             {
                 if (inputForm.ShowDialog() == DialogResult.OK)
                 {
-                    return inputForm.PageName; // 獲取使用者輸入的頁面名稱
+                    return (inputForm.PageName, inputForm.BackgroundEnabled, inputForm.BackgroundImagePath, inputForm.PageBackgroundLayout);
                 }
-                return null; // 用戶點擊取消或關閉
+                return (null, false, "", "Zoom");
             }
         }
 
@@ -490,182 +587,33 @@ namespace CustomAppLauncher
         }
 
         #endregion
-        
-        private void BtnReload_Click(object sender, EventArgs e)
-        {
-            LoadAndSetupPages();
-        }
-
-        private void BtnTopMostSwitch_Click(object sender, EventArgs e)
-        {
-            TopMost = !TopMost;
-            TopMostStatus = TopMost; // 更新靜態變數以記錄當前狀態
-
-            string temp = btnTopMostSwitch.Text;
-            btnTopMostSwitch.Text = btnTopMostSwitch.Tag.ToString();
-            btnTopMostSwitch.Tag = temp;
-        }
 
         #region json 相關
-        private void AddJson_click(object sender, EventArgs e)
-        {
-            using (SaveFileDialog saveFileDialog = new SaveFileDialog())
-            {
-                saveFileDialog.Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*";
-                saveFileDialog.Title = "新增設定檔為...";
-                saveFileDialog.DefaultExt = "json"; // 預設副檔名
-                saveFileDialog.AddExtension = true; // 如果用戶沒輸入副檔名，自動添加
-                saveFileDialog.FileName = "new_tools.json"; // 提供一個預設的檔案名稱
-
-                if (saveFileDialog.ShowDialog() == DialogResult.OK)
-                {
-                    string newFilePath = saveFileDialog.FileName;
-                    try
-                    {
-                        // 創建一個新的預設配置
-                        allPageConfigs = CreateDefaultConfig(); // 這裡不需要額外呼叫 InitializeDefaultConfigAndPath
-
-                        // 將這個新的預設配置保存到使用者指定的新路徑
-                        SaveConfigsToJson(newFilePath);
-
-                        // 更新 Settings.Default.LastLoadedJsonPath 為新路徑
-                        Settings.Default.LastLoadedJsonPath = newFilePath;
-                        Settings.Default.Save();
-
-                        MessageBox.Show($"已成功創建並載入新的設定檔：\n{newFilePath}", "新增成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                        // 重新載入介面以顯示這個新的空配置
-                        LoadAndSetupPages();
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"新增設定檔失敗：{ex.Message}", "新增錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                }
-            }
-        }
-
-        private void LoadJson_Click(object sender, EventArgs e)
-        {
-            var (dialogResult, selectedPath) = SelectJsonFile(); // 呼叫你現有的 SelectJsonFile 函數
-            if (dialogResult == DialogResult.OK)
-            {
-                // 成功選擇了新檔案，觸發重新載入
-                LoadAndSetupPages();
-            }
-        }
-
-        private void SaveJsonAs_click(object sender, EventArgs e)
-        {
-            using (SaveFileDialog saveFileDialog = new SaveFileDialog())
-            {
-                saveFileDialog.Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*";
-                saveFileDialog.Title = "另存設定檔為...";
-                saveFileDialog.DefaultExt = "json"; // 預設副檔名
-                saveFileDialog.AddExtension = true; // 如果用戶沒輸入副檔名，自動添加
-
-                // 建議初始檔案名為當前使用的檔案名，或者一個預設名稱
-                if (!string.IsNullOrWhiteSpace(currentJsonFilePath))
-                {
-                    saveFileDialog.FileName = Path.GetFileName(currentJsonFilePath);
-                }
-                else
-                {
-                    saveFileDialog.FileName = "tools.json"; // 如果當前沒有載入任何文件，提供預設名稱
-                }
-
-                if (saveFileDialog.ShowDialog() == DialogResult.OK)
-                {
-                    string newFilePath = saveFileDialog.FileName;
-                    try
-                    {
-                        // 使用 SaveConfigsToJson 方法，並傳入新的路徑
-                        SaveConfigsToJson(newFilePath);
-
-                        // 另存成功後，詢問用戶是否要立即載入這個新的檔案
-                        DialogResult loadNewFile = MessageBox.Show(
-                            $"設定檔已成功另存為：\n{newFilePath}\n是否立即載入此設定檔？",
-                            "另存成功",
-                            MessageBoxButtons.YesNo,
-                            MessageBoxIcon.Question);
-
-                        if (loadNewFile == DialogResult.Yes)
-                        {
-                            // 更新 Settings.Default.LastLoadedJsonPath 為新路徑
-                            Settings.Default.LastLoadedJsonPath = newFilePath;
-                            Settings.Default.Save();
-                            // 重新載入介面以顯示新檔案的內容
-                            LoadAndSetupPages();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"另存設定檔失敗：{ex.Message}", "另存錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                }
-            }
-        }
-
-        private void InitializeDefaultConfigAndPath(string messageTitle, string messageText)
-        {
-            allPageConfigs = CreateDefaultConfig(); // 創建預設配置
-            string currentJsonFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools.json"); // 回歸預設路徑
-            Settings.Default.LastLoadedJsonPath = currentJsonFilePath; // 保存預設路徑
-            Settings.Default.Save();
-            SaveConfigsToJson(currentJsonFilePath); // 確保預設配置被保存
-
-            MessageBox.Show(messageText, messageTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-
-        // 返回是否選擇設定檔 設定檔路徑
-        private (DialogResult, string) SelectJsonFile()
-        {
-            using (OpenFileDialog openFileDialog = new OpenFileDialog())
-            {
-                openFileDialog.Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*";
-                openFileDialog.Title = "選擇設定檔 (.json)";
-                openFileDialog.CheckFileExists = true;
-                openFileDialog.Multiselect = false;
-
-                if (openFileDialog.ShowDialog() == DialogResult.OK)
-                {
-                    string selectedFilePath = openFileDialog.FileName;
-
-                    // 將選中的路徑保存到應用程式設定中
-                    Settings.Default.LastLoadedJsonPath = selectedFilePath;
-                    Settings.Default.Save(); // 儲存設定到 user.config
-
-                    // 不再在此處載入，而是讓呼叫者負責
-                    MessageBox.Show($"已將 '{selectedFilePath}' 設為新的預設設定檔。\n請等待介面重新載入。", "設定檔已選定", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                    return (DialogResult.OK, selectedFilePath);
-                }
-            }
-            return (DialogResult.Cancel, null); // 用戶取消選擇
-        }
 
         private void SaveConfigsToJson(string filePath = null)
         {
             try
             {
                 string jsonFilePath;
+
                 if (filePath == null)
                 {
-                    // 如果沒有指定路徑，則使用 Settings.Default.LastLoadedJsonPath
-                    jsonFilePath = Settings.Default.LastLoadedJsonPath;
-                    if (string.IsNullOrWhiteSpace(jsonFilePath))
+                    // 如果沒有指定路徑，則使用 currentJsonFilePath
+                    if (string.IsNullOrWhiteSpace(currentJsonFilePath))
                     {
-                        // 如果 Settings 中也沒有，則回退到預設的 tools.json
-                        jsonFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools.json");
+                        // 如果 currentJsonFilePath 也沒有，則使用預設路徑
+                        string configFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config");
+                        jsonFilePath = Path.Combine(configFolder, "default.json");
                     }
-                    else if (!Path.IsPathRooted(jsonFilePath)) // 處理相對路徑
+                    else
                     {
-                        jsonFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, jsonFilePath);
+                        jsonFilePath = currentJsonFilePath;
                     }
                 }
                 else
                 {
-                    jsonFilePath = filePath; // 使用傳入的特定路徑
+                    // 使用傳入的特定路徑
+                    jsonFilePath = filePath;
                 }
 
                 // 確保目錄存在
@@ -675,13 +623,16 @@ namespace CustomAppLauncher
                     Directory.CreateDirectory(directory);
                 }
 
+                // 序列化並儲存
                 string jsonString = JsonConvert.SerializeObject(allPageConfigs, Formatting.Indented);
                 File.WriteAllText(jsonFilePath, jsonString);
+
                 Console.WriteLine($"配置已保存到：{jsonFilePath}");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"保存設定檔失敗：{ex.Message}", "保存錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"保存設定檔失敗：{ex.Message}",
+                    "保存錯誤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -884,6 +835,199 @@ namespace CustomAppLauncher
             }
         }
 
+        /// <summary>
+        /// 處理 ESC 鍵取消拖動
+        /// </summary>
+        private void FormM_QueryContinueDrag(object sender, QueryContinueDragEventArgs e)
+        {
+            if (_isDragging && e.EscapePressed)
+            {
+                e.Action = DragAction.Cancel;
+                ResetDragState();
+            }
+        }
+
+        /// <summary>
+        /// ListBox 拖放進入事件
+        /// </summary>
+        private void ListBoxPages_DragEnter(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(typeof(UC_mytool)))
+            {
+                _isDragging = true;
+                _originalSelectedIndex = listBoxPages.SelectedIndex;
+                _dragSourcePageIndex = listBoxPages.SelectedIndex;
+                e.Effect = DragDropEffects.Move;
+            }
+            else
+            {
+                e.Effect = DragDropEffects.None;
+            }
+        }
+
+        /// <summary>
+        /// ListBox 拖放懸停事件 - 高亮目標頁面
+        /// </summary>
+        private void ListBoxPages_DragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(typeof(UC_mytool)))
+            {
+                Point clientPoint = listBoxPages.PointToClient(new Point(e.X, e.Y));
+                int hoverIndex = listBoxPages.IndexFromPoint(clientPoint);
+
+                if (hoverIndex >= 0 && hoverIndex < listBoxPages.Items.Count)
+                {
+                    listBoxPages.SelectedIndex = hoverIndex; // 高亮懸停的頁面
+                    e.Effect = DragDropEffects.Move;
+                }
+                else
+                {
+                    e.Effect = DragDropEffects.None;
+                }
+            }
+            else
+            {
+                e.Effect = DragDropEffects.None;
+            }
+        }
+
+        /// <summary>
+        /// ListBox 拖放放下事件 - 執行移動
+        /// </summary>
+        private void ListBoxPages_DragDrop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(typeof(UC_mytool)))
+            {
+                UC_mytool draggedUC = e.Data.GetData(typeof(UC_mytool)) as UC_mytool;
+                int targetPageIndex = listBoxPages.SelectedIndex;
+
+                if (draggedUC != null && targetPageIndex >= 0 && targetPageIndex < allPageConfigs.Count)
+                {
+                    // 執行移動邏輯
+                    MoveToolConfigToPage(draggedUC.ToolConfig, _dragSourcePageIndex, targetPageIndex);
+                }
+
+                ResetDragState();
+            }
+        }
+
+        /// <summary>
+        /// ListBox 拖放離開事件 - 取消操作
+        /// </summary>
+        private void ListBoxPages_DragLeave(object sender, EventArgs e)
+        {
+            ResetDragState();
+        }
+
+        /// <summary>
+        /// 重置拖動狀態
+        /// </summary>
+        private void ResetDragState()
+        {
+            if (_originalSelectedIndex >= 0 && _originalSelectedIndex < listBoxPages.Items.Count)
+            {
+                listBoxPages.SelectedIndex = _originalSelectedIndex;
+            }
+            _isDragging = false;
+            _originalSelectedIndex = -1;
+            _dragSourcePageIndex = -1;
+        }
+
+        /// <summary>
+        /// 將 ToolConfig 從來源頁面移動到目標頁面
+        /// </summary>
+        private void MoveToolConfigToPage(ToolConfig toolConfig, int fromPageIndex, int toPageIndex)
+        {
+            // 驗證索引有效性
+            if (fromPageIndex < 0 || fromPageIndex >= allPageConfigs.Count ||
+                toPageIndex < 0 || toPageIndex >= allPageConfigs.Count)
+            {
+                MessageBox.Show("頁面索引無效，無法移動。", "移動失敗", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            AppPageConfig sourcePage = allPageConfigs[fromPageIndex];
+            AppPageConfig targetPage = allPageConfigs[toPageIndex];
+
+            // 1. 檢查來源頁面是否有重複的 Path（資料完整性檢查）
+            var duplicatesInSource = sourcePage.Apps.Where(app => app.Path.Equals(toolConfig.Path, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (duplicatesInSource.Count > 1)
+            {
+                MessageBox.Show(
+                    $"來源頁面 '{sourcePage.PageName}' 中存在多個相同路徑的項目：\n{toolConfig.Path}\n\n" +
+                    "請先編輯 JSON 檔案修正重複項目後再進行移動。",
+                    "移動失敗 - 資料重複",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            // 2. 從來源頁面找到要移動的項目
+            ToolConfig itemToMove = sourcePage.Apps.FirstOrDefault(app => app.Path.Equals(toolConfig.Path, StringComparison.OrdinalIgnoreCase));
+
+            if (itemToMove == null)
+            {
+                MessageBox.Show(
+                    $"在來源頁面 '{sourcePage.PageName}' 找不到要移動的項目：\n{toolConfig.Path}",
+                    "移動失敗",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            // 3. 如果是跨頁面移動，檢查目標頁面是否已存在相同 Path
+            if (fromPageIndex != toPageIndex)
+            {
+                bool pathExistsInTarget = targetPage.Apps.Any(app => app.Path.Equals(toolConfig.Path, StringComparison.OrdinalIgnoreCase));
+                if (pathExistsInTarget)
+                {
+                    MessageBox.Show(
+                        $"目標頁面 '{targetPage.PageName}' 已存在相同路徑的項目：\n{toolConfig.Path}\n\n無法移動。",
+                        "移動失敗 - 路徑重複",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+
+            // 4. 執行移動：從來源移除，加到目標最後
+            sourcePage.Apps.Remove(itemToMove);
+            targetPage.Apps.Add(itemToMove);
+
+            // 5. 儲存 JSON
+            SaveConfigsToJson();
+
+            // 6. 更新 UI
+            if (fromPageIndex == toPageIndex)
+            {
+                // 同頁面移動，只需刷新一次
+                RefreshPageUI(fromPageIndex);
+            }
+            else
+            {
+                // 跨頁面移動，刷新兩個頁面
+                RefreshPageUI(fromPageIndex);
+                RefreshPageUI(toPageIndex);
+            }
+
+            Console.WriteLine($"成功移動: '{itemToMove.Name}' 從 '{sourcePage.PageName}' 到 '{targetPage.PageName}'");
+        }
+
+        /// <summary>
+        /// 重新整理指定頁面的 UI
+        /// </summary>
+        private void RefreshPageUI(int pageIndex)
+        {
+            if (pageIndex < 0 || pageIndex >= allPageConfigs.Count) return;
+
+            string pageName = allPageConfigs[pageIndex].PageName;
+
+            if (loadedAppPages.TryGetValue(pageName, out UC_AppPage pageControl))
+            {
+                pageControl.LoadApps(allPageConfigs[pageIndex].Apps);
+            }
+        }
+
         // Debug 用
 
         private void FormM_DetectKey(object sender, KeyEventArgs e)
@@ -934,7 +1078,33 @@ namespace CustomAppLauncher
             }
             // ... 其他滑鼠按鈕如 Middle (中鍵)
         }
-    
+
+        private void TSMI_Setting_Click(object sender, EventArgs e)
+        {
+            // 顯示專案選擇器
+            using (FormConfigSelector selector = new FormConfigSelector())
+            {
+                if (selector.ShowDialog() == DialogResult.OK)
+                {
+                    SwitchToConfig(selector.SelectedJsonPath);
+                }
+            }
+        }
+
+        private void ReloadConfig_Click(object sender, EventArgs e)
+        {
+            LoadAndSetupPages();
+        }
+
+        private void TopMostSwitch_Click(object sender, EventArgs e)
+        {
+            TopMost = !TopMost;
+            TopMostStatus = TopMost; // 更新靜態變數以記錄當前狀態
+
+            string temp = TopMostSwitch.Text;
+            TopMostSwitch.Text = TopMostSwitch.Tag.ToString();
+            TopMostSwitch.Tag = temp;
+        }
     }
 
     public class ToolConfig
@@ -949,5 +1119,10 @@ namespace CustomAppLauncher
     {
         public string PageName { get; set; }
         public List<ToolConfig> Apps { get; set; } = new List<ToolConfig>();
+
+        public bool BackgroundEnabled { get; set; } = false;
+        public string BackgroundImagePath { get; set; } = "";
+
+        public string BackgroundImageLayout { get; set; } = "Zoom";
     }
 }
